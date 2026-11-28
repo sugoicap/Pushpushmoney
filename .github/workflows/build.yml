@@ -16,11 +16,12 @@ jobs:
           find . -type f -not -path "./.git/*" | head -n 100
           mkdir -p /tmp/z /tmp/game
           for Z in $(find . -iname "*.zip" -not -path "./.git/*"); do unzip -o -q "$Z" -d /tmp/z || true; done
-          H=$(find . /tmp/z -name "index.html" -not -path "./.git/*" 2>/dev/null | head -n 1)
+          H=""
+          if [ -f index.html ]; then H=./index.html; else H=$(find . /tmp/z -name "index.html" -not -path "./.git/*" 2>/dev/null | head -n 1); fi
           if [ -z "$H" ]; then echo "HIBA: nem talalom az index.html fajlt a repoban!"; exit 1; fi
           echo "Jatekfajl: $H"
           cp "$H" /tmp/game/index.html
-          I=$(find . /tmp/z \( -name "icon.png" -o -path "*xxxhdpi*ic_launcher.png" \) -not -path "./.git/*" 2>/dev/null | head -n 1)
+          if [ -f icon.png ]; then I=./icon.png; else I=$(find . /tmp/z \( -name "icon.png" -o -path "*xxxhdpi*ic_launcher.png" \) -not -path "./.git/*" 2>/dev/null | head -n 1); fi
           if [ -n "$I" ]; then cp "$I" /tmp/game/icon.png; echo "Ikon: $I"; fi
 
       - name: Android projekt letrehozasa
@@ -28,6 +29,9 @@ jobs:
           P=/tmp/app
           mkdir -p $P/app/src/main/assets $P/app/src/main/java/hu/penzmoso/game $P/app/src/main/res/mipmap-xxxhdpi
           cp /tmp/game/index.html $P/app/src/main/assets/index.html
+          APPNAME=$(sed -n 's:.*<title>\(.*\)</title>.*:\1:p' /tmp/game/index.html | head -n 1)
+          if [ -z "$APPNAME" ]; then APPNAME="Game"; fi
+          echo "App neve: $APPNAME"
           ICON="@android:drawable/sym_def_app_icon"
           if [ -f /tmp/game/icon.png ]; then cp /tmp/game/icon.png $P/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png; ICON="@mipmap/ic_launcher"; fi
 
@@ -80,7 +84,7 @@ jobs:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.VIBRATE" />
               <application
-                  android:label="PénzMosó"
+                  android:label="NEV_HELYE"
                   android:icon="ICON_HELYE"
                   android:allowBackup="true"
                   android:hardwareAccelerated="true"
@@ -98,7 +102,7 @@ jobs:
               </application>
           </manifest>
           EOF
-          sed -i "s|ICON_HELYE|$ICON|" $P/app/src/main/AndroidManifest.xml
+          sed -i "s|ICON_HELYE|$ICON|; s|NEV_HELYE|$APPNAME|" $P/app/src/main/AndroidManifest.xml
 
           cat > $P/app/src/main/java/hu/penzmoso/game/MainActivity.java <<'EOF'
           package hu.penzmoso.game;
@@ -215,5 +219,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: PenzMoso-apk
+          name: Meowney-apk
           path: /tmp/app/app/build/outputs/apk/debug/*.apk
